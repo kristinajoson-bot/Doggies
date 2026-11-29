@@ -63,20 +63,18 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
       <View style={S.hero}>
         <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Your goal</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
-          <Orb size={ring} progress={filledExact / Math.max(1, ch.paidBowls)} color={C.coral} value={fmt(ch.bowlsFilled)} label="team bowls" icon="bowl" />
-          <Orb size={ring} progress={home.todaySteps / 10000} color={C.purple} value={fmt(home.todaySteps)} label="today" icon="shoe" />
-          <Orb size={ring} progress={Math.min(ch.daysElapsed, ch.days) / ch.days} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total" icon="calendar" />
+          <Orb size={ring} progress={filledExact / Math.max(1, ch.paidBowls)} color={C.coral} value={fmt(ch.bowlsFilled)} label="bowls" icon="bowl" />
+          <Orb size={ring} progress={home.todaySteps / 10000} color={C.purple} value={fmt(home.todaySteps)} label="steps today" icon="shoe" />
+          <Orb size={ring} progress={Math.min(ch.daysElapsed, ch.days) / ch.days} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total steps" icon="calendar" />
         </View>
         <Bowl level={pawFill} width={Math.min(210, inner)} id="today" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingHorizontal: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
           {LEVEL_PAWS.map((m) => {
             const state = ch.myAvg >= m ? 'on' : m === nextPaw ? 'next' : 'off';
-            const named = LEVELS.find((l) => l.from === m);
             return (
               <View key={m} style={{ alignItems: 'center', width: 44 }}>
                 <PawTile state={state} size={40} />
                 <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k{m === LEVEL_PAWS[LEVEL_PAWS.length - 1] ? '+' : ''}</Text>
-                {named && <Text style={[x.pl, { fontFamily: F.bodyBold, width: 90, marginHorizontal: -23, textAlign: 'center' }, state === 'on' && { color: C.fg }]}>{named.name}</Text>}
               </View>
             );
           })}
