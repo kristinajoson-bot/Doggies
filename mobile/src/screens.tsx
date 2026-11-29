@@ -83,12 +83,22 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
         </View>
       </View>
 
-      <View style={[S.card, { gap: 10 }]}>
-        <Text style={S.eyebrow}>Team goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
-        <Text style={[S.h2, { fontSize: 22 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
-        <Track colour={bonus ? GOLD : C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
-        {!bonus && daysLeft <= 0 && <Text style={S.muted}>Last day. Finish strong!</Text>}
-      </View>
+      {bonus ? (
+        <View style={[S.card, { gap: 8, alignItems: 'center', borderColor: GOLD, borderWidth: 2, backgroundColor: '#fff6df', ...glow(GOLD, 24, 0.35) }]}>
+          <Text style={[S.eyebrow, { color: '#9a6a00' }]}>Team goal smashed · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+          <Text style={{ fontSize: 34 }}>🎉🐾🎉</Text>
+          <Text style={[S.h1, { fontSize: 28, lineHeight: 34, textAlign: 'center' }]}>All {fmt(ch.paidBowls)} bowls filled!</Text>
+          <Track colour={GOLD} part={1} />
+          <Text style={[S.bold, { color: '#9a6a00', textAlign: 'center' }]}>Shelter dogs win. Bonus levels unlocked!</Text>
+        </View>
+      ) : (
+        <View style={[S.card, { gap: 10 }]}>
+          <Text style={S.eyebrow}>Team goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+          <Text style={[S.h2, { fontSize: 22 }]}>{fmt(ch.bowlsFilled)} of {fmt(ch.paidBowls)} bowls filled</Text>
+          <Track colour={C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
+          {daysLeft <= 0 && <Text style={S.muted}>Last day. Finish strong!</Text>}
+        </View>
+      )}
 
       {!bonus ? (
         <View style={[S.card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]} accessibilityLabel="Bonus levels, locked">
