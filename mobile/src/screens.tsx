@@ -514,7 +514,6 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
                       <View key={`band-${l.key}`} style={{ gap: 4, marginTop: 8 }}
                         onLayout={(e) => { if (!me && l.key === myTier) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }}>
                         <Text style={[x.tierHead, { color: TIER_COLOURS[i] }]}>{l.name}</Text>
-                        <View style={[x.band, { backgroundColor: TIER_COLOURS[i], marginTop: 0 }]} />
                       </View>,
                     );
                     group.forEach((w) => out.push(
