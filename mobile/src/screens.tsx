@@ -61,7 +61,7 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
       <DogCard dog={dog} onPress={onDogs} />
 
       <View style={S.hero}>
-        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Your goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Your goal</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
           <Orb size={ring} progress={filledExact / Math.max(1, ch.paidBowls)} color={C.coral} value={fmt(ch.bowlsFilled)} label="team bowls" icon="bowl" />
           <Orb size={ring} progress={home.todaySteps / 10000} color={C.purple} value={fmt(home.todaySteps)} label="today" icon="shoe" />
@@ -75,17 +75,16 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
             return (
               <View key={m} style={{ alignItems: 'center', width: 44 }}>
                 <PawTile state={state} size={40} />
-                <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k</Text>
+                <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k{m === LEVEL_PAWS[LEVEL_PAWS.length - 1] ? '+' : ''}</Text>
                 {named && <Text style={[x.pl, { fontFamily: F.bodyBold, width: 90, marginHorizontal: -23, textAlign: 'center' }, state === 'on' && { color: C.fg }]}>{named.name}</Text>}
               </View>
             );
           })}
         </View>
-        <Text style={[S.p, { fontSize: 16, textAlign: 'center' }]}>{next ? <><Text style={S.bold}>{fmt(next.from - ch.myAvg)}</Text> more steps a day to reach {next.name}</> : 'Top level. Keep it up!'}</Text>
       </View>
 
       <View style={[S.card, { gap: 10 }]}>
-        <Text style={S.eyebrow}>Team goal</Text>
+        <Text style={S.eyebrow}>Team goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
         <Text style={[S.h2, { fontSize: 22 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
         <Track colour={bonus ? GOLD : C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
         {!bonus && daysLeft <= 0 && <Text style={S.muted}>Last day. Finish strong!</Text>}
