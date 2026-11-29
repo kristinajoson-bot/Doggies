@@ -78,10 +78,10 @@ export default function App() {
     setChallenge(ch);
     chRef.current = ch;
     if (ch) {
-      // Celebrate once each time the team reaches a new stage.
+      // Celebrate once at each hidden difficulty step (names not shown, only bowls).
       const key = `fursteps.stage.${ch.from}`;
       const seenStage = Number((await SecureStore.getItemAsync(key)) ?? 1);
-      if (ch.stage > seenStage) setCelebrate({ bowls: ch.bowlsFilled, steps: 0, stage: ['Puppy', 'Walker', 'Pack Leader', 'the bonus round'][ch.stage - 1] });
+      if (ch.stage > seenStage) setCelebrate({ bowls: ch.bowlsFilled, steps: 0, stage: ch.stage === 4 ? 'every bowl filled' : `${ch.bowlsFilled} bowls filled` });
       await SecureStore.setItemAsync(key, String(ch.stage));
     }
     setHome(h);
@@ -286,7 +286,7 @@ export default function App() {
     body = <ChallengesScreen packs={packs} duels={duels} tug={tug} busy={busy} dogs={dogs} myDogId={home.dogId} packActions={packActions} onPacks={() => { setLbStart('packs'); setLbPack(null); setTab('packs'); }}
       onOpenPack={(k) => { setLbStart('packs'); setLbPack(k.id); setTab('packs'); }} />;
   } else if (tab === 'packs') {
-    body = <LeaderboardScreen days={challenge?.daysElapsed ?? null} key={`${lbStart}-${lbPack}`} startOn={lbStart} startPack={lbPack} walkers={walkers} packs={packs} companies={companies} onBoard={home.onBoard} companyName={home.companyName} busy={busy} dogs={dogs} actions={packActions}
+    body = <LeaderboardScreen days={challenge?.daysElapsed ?? null} myAvg={challenge?.myAvg ?? null} key={`${lbStart}-${lbPack}`} startOn={lbStart} startPack={lbPack} walkers={walkers} packs={packs} companies={companies} onBoard={home.onBoard} companyName={home.companyName} busy={busy} dogs={dogs} actions={packActions}
       onJoin={() => run(async () => { await setOnBoard(true); await loadAll(); })} />;
   } else if (tab === 'impact') {
     body = <ImpactScreen home={home} dog={myDog} allTime={allTime} onDogs={() => setSub({ kind: 'dogs' })} onMeet={(d) => setSub({ kind: 'dog', dog: d })} />;

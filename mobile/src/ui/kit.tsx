@@ -37,10 +37,10 @@ export function Bar({ pct }: { pct: number }) {
   );
 }
 
-export function Pill({ label, on, onPress, grow }: { label: string; on: boolean; onPress: () => void; grow?: boolean }) {
+export function Pill({ label, on, onPress, grow, flex }: { label: string; on: boolean; onPress: () => void; grow?: boolean; flex?: number }) {
   return (
-    <Pressable onPress={onPress} style={[k.pill, grow && { flex: 1, alignItems: 'center' }, on && k.pillOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-      <Text style={[k.pillText, on && { color: '#ffffff' }]}>{label}</Text>
+    <Pressable onPress={onPress} style={[k.pill, grow && { flex: flex ?? 1, alignItems: 'center', paddingHorizontal: 8 }, on && k.pillOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text numberOfLines={1} style={[k.pillText, on && { color: '#ffffff' }]}>{label}</Text>
     </Pressable>
   );
 }
