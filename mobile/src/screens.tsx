@@ -2,7 +2,7 @@ import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from '
 import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import appJson from '../app.json';
 
-import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, PackRequest, Walker } from './backend';
+import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
 import { BONUS_LEVELS, LEVELS, SHELTER_SHARE, levelFor } from './backend';
 import { Bone, Bowl, DogAvatar, dogPhotos, Orb, PawTile } from './ui/art';
 import { Bar, Btn, Card, Pill, fmt } from './ui/kit';
@@ -239,7 +239,7 @@ export function ChallengesScreen({ packs, onOpenPack, duels, tug, busy, dogs, my
         )) : (
           <>
             <Text style={x.chalTitle}>{'Build your crew.\nWin as a pack.'}</Text>
-            <Text style={[S.bold, { color: T.pink }]}>Create or join a pack ›</Text>
+            <Text style={[S.bold, { color: T.pink }]}>Create a pack ›</Text>
           </>
         )}
       </Pressable>
@@ -280,7 +280,7 @@ function PackWarScreen({ packs, busy, actions, onBack, onOpen }: { packs: Pack[]
     <View style={{ gap: 16 }}>
       <Pressable onPress={onBack} accessibilityRole="button"><Text style={S.linkbtn}>‹ Challenges</Text></Pressable>
       <Text style={S.h1}>Pack War</Text>
-      <PacksList packs={packs} busy={busy} actions={actions} onOpen={onOpen} joinable />
+      <PacksList packs={packs} onOpen={onOpen} />
       {mine.length < 5 && (naming ? (
         <Card style={{ gap: 10 }}>
           <TextInput style={S.input} value={name} onChangeText={(t) => { setName(t); setHint(false); }} placeholder="Pack name" placeholderTextColor={C.muted} maxLength={40}
@@ -289,6 +289,7 @@ function PackWarScreen({ packs, busy, actions, onBack, onOpen }: { packs: Pack[]
           <Btn label="Create pack" kind="coral" busy={busy} onPress={create} />
         </Card>
       ) : <Btn label="Create pack" kind="coral" busy={busy} onPress={start} />)}
+      <Text style={[S.muted, { textAlign: 'center' }]}>Packs are invite only. Create one and send the link, or ask a colleague for theirs.</Text>
     </View>
   );
 }
@@ -463,15 +464,11 @@ function WalkerHead({ perDay }: { perDay?: boolean }) {
 
 export type PackActions = {
   create: (name: string) => Promise<boolean>;
-  join: (p: Pack) => Promise<boolean>;
   leave: (p: Pack) => void;
   invite: (p: Pack) => void;
   rename: (p: Pack, name: string) => Promise<void>;
   people: (p: Pack) => Promise<{ people: Walker[]; hidden: number }>;
-  requested: string[]; // packs I've asked to join
-  requests: PackRequest[]; // colleagues asking to join packs I made
-  cancel: (p: Pack) => void;
-  answer: (r: PackRequest, accept: boolean) => void;
+  resetInvite: (p: Pack) => void;
 };
 
 export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack, days = null, myAvg = null, onScrollTo }: {
@@ -553,7 +550,7 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
           )}
         </>
       ) : tab === 'packs' ? (
-        <PacksList packs={packs} busy={busy} actions={actions} onOpen={setOpen} />
+        <PacksList packs={packs} onOpen={setOpen} />
       ) : (
         <View style={{ gap: 12 }}>
           {companies.map((c, i) => {
@@ -580,20 +577,10 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
   );
 }
 
-// Leaderboard shows the ranking only; joining and requests live in Challenges > Pack War (joinable).
-function PacksList({ packs, busy, actions, onOpen, joinable = false }: { packs: Pack[]; busy: boolean; actions: PackActions; onOpen: (p: Pack) => void; joinable?: boolean }) {
-  const mine = packs.filter((k) => k.isMine);
+// Ranking only. Packs are invite only: people join from the creator's link, never from a list.
+function PacksList({ packs, onOpen }: { packs: Pack[]; onOpen: (p: Pack) => void }) {
   return (
     <View style={{ gap: 12 }}>
-      {joinable && actions.requests.map((r) => (
-        <Card key={`${r.packId}-${r.userId}`} style={{ gap: 10, borderColor: C.pink, borderWidth: 1.5 }}>
-          <Text style={[S.bold, { fontSize: 16 }]}>{r.displayName} wants to join {r.packName}</Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn label="Let in" small kind="coral" busy={busy} onPress={() => actions.answer(r, true)} />
-            <Btn label="No thanks" small kind="light" busy={busy} onPress={() => actions.answer(r, false)} />
-          </View>
-        </Card>
-      ))}
       {packs.length ? packs.map((k, i) => {
         const first = i === 0 && !k.isMine;
         return (
@@ -607,9 +594,6 @@ function PacksList({ packs, busy, actions, onOpen, joinable = false }: { packs: 
               <Text style={[S.p, { fontSize: 12 }]}>{plural(k.walkers, 'walker')}</Text>
             </View>
             {k.stepsPerWalker != null ? <View><Text style={x.num}>{fmt(k.stepsPerWalker)}</Text><Text style={[S.muted, { fontSize: 12, textAlign: 'right' }]}>per walker</Text></View> : k.isMine ? <Text style={[S.muted, { fontSize: 22 }]}>›</Text> : null}
-            {joinable && !k.isMine && (actions.requested.includes(k.id)
-              ? <Btn label="Asked" small kind="light" busy={busy} onPress={() => actions.cancel(k)} />
-              : mine.length < 5 && <Btn label="Join" small kind="coral" busy={busy} onPress={() => actions.join(k)} />)}
           </Pressable>
         );
       }) : (
@@ -634,7 +618,12 @@ function PackScreen({ pack, slug, busy, actions, onBack }: { pack: Pack; slug: (
         {pack.stepsPerWalker != null
           ? <Text style={S.p}>{fmt(pack.stepsPerWalker)} steps per walker (average)</Text>
           : null}
-        <Btn label="Invite colleagues" kind="coral" small onPress={() => actions.invite(pack)} style={{ marginTop: 6 }} />
+        {pack.isOwner && (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+            <Btn label="Invite to pack" kind="coral" small onPress={() => actions.invite(pack)} />
+            <Btn label="Reset link" kind="light" small busy={busy} onPress={() => actions.resetInvite(pack)} />
+          </View>
+        )}
       </View>
       {err && <Text style={S.err}>{err}</Text>}
       {!rows ? <Text style={S.muted}>Loading…</Text> : (

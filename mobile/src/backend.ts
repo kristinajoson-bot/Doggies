@@ -272,40 +272,32 @@ export async function createPack(name: string): Promise<{ id: string; code: stri
   return { id: r.id, code: r.code };
 }
 
-// Ask to join: the pack creator approves (migration 016). Before 016 is applied, falls back to joining straight away.
-export async function joinPack(id: string): Promise<'member' | 'requested'> {
-  const { data, error } = await supabase.rpc('request_join_pack', { p_id: id });
-  if (error && /request_join_pack/.test(error.message ?? '')) {
-    const old = await supabase.rpc('join_pack_by_id', { p_id: id });
-    fail(old.error);
-    return 'member';
-  }
+// Packs are invite only (migration 016): the creator shares a link, colleagues tap it to join.
+export const INVITE_BASE = 'https://fursteps.com/join/';
+export async function packInvite(id: string, reset = false): Promise<{ url: string; expiresAt: string }> {
+  const { data, error } = await supabase.rpc('pack_invite', { p_id: id, p_reset: reset });
   fail(error);
-  return data === 'member' ? 'member' : 'requested';
+  const r = (data as Record<string, any>[])[0];
+  return { url: INVITE_BASE + r.token, expiresAt: r.expires_at };
 }
 
-export async function cancelPackRequest(id: string) {
-  const { error } = await supabase.rpc('cancel_pack_request', { p_id: id });
+// The invite token from a fursteps.com/join/<token> or fursteps://join/<token> link.
+export function inviteToken(url: string | null | undefined): string | null {
+  const m = url?.match(/join\/([0-9a-f]{32})/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+export async function packFromInvite(token: string): Promise<{ id: string; name: string; walkers: number; isMine: boolean } | null> {
+  const { data, error } = await supabase.rpc('pack_from_invite', { p_token: token });
   fail(error);
+  const r = (data as Record<string, any>[])[0];
+  return r ? { id: r.id, name: r.name, walkers: r.walkers, isMine: r.is_mine } : null;
 }
 
-// Packs I've asked to join. Empty if migration 016 isn't applied yet.
-export async function myPackRequests(): Promise<string[]> {
-  const { data, error } = await supabase.rpc('my_pack_requests');
-  if (error) return [];
-  return ((data as Record<string, any>[]) ?? []).map((r) => r.pack_id);
-}
-
-export type PackRequest = { packId: string; packName: string; userId: string; displayName: string };
-export async function packRequestsToAnswer(): Promise<PackRequest[]> {
-  const { data, error } = await supabase.rpc('pack_requests_to_answer');
-  if (error) return [];
-  return ((data as Record<string, any>[]) ?? []).map((r) => ({ packId: r.pack_id, packName: r.pack_name, userId: r.user_id, displayName: r.display_name }));
-}
-
-export async function answerPackRequest(packId: string, userId: string, accept: boolean) {
-  const { error } = await supabase.rpc('answer_pack_request', { p_id: packId, p_user: userId, p_accept: accept });
+export async function joinPackByInvite(token: string): Promise<string> {
+  const { data, error } = await supabase.rpc('join_pack_by_invite', { p_token: token });
   fail(error);
+  return data as string;
 }
 
 export async function leavePack(id: string) {

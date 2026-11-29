@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, AppState, Share, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Share, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useFonts } from 'expo-font';
 import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 
 import {
-  acceptDuel, cancelDuel, companyBoard, getChallenge, type Challenge, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, cancelPackRequest, answerPackRequest, myPackRequests, packRequestsToAnswer, type PackRequest, getHome, joinPack, leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
+  acceptDuel, cancelDuel, companyBoard, getChallenge, type Challenge, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, packInvite, packFromInvite, joinPackByInvite, inviteToken, getHome,  leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
   setOnBoard, signInForReview, signOut, supabase, syncSteps, verifyCode, walkerBoard, withdrawStepConsent,
   type CompanyRow, type Dog, type Duel, type Home, type Pack, type Walker,
 } from './src/backend';
@@ -47,8 +47,7 @@ export default function App() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [walkers, setWalkers] = useState<Walker[]>([]);
   const [packs, setPacks] = useState<Pack[]>([]);
-  const [packAsked, setPackAsked] = useState<string[]>([]);
-  const [packRequests, setPackRequests] = useState<PackRequest[]>([]);
+  const [inviteLink, setInviteLink] = useState<string | null>(null); // pack invite token waiting to be used
   const [duels, setDuels] = useState<Duel[]>([]);
   const [lbStart, setLbStart] = useState<'walkers' | 'packs' | 'companies'>('walkers');
   const [lbPack, setLbPack] = useState<string | null>(null);
@@ -92,9 +91,6 @@ export default function App() {
     setCompanies(c);
     setAllTime(all);
     setPacks(k);
-    const [asked, toAnswer] = await Promise.all([myPackRequests(), packRequestsToAnswer()]);
-    setPackAsked(asked);
-    setPackRequests(toAnswer);
     setDuels(t);
     return h;
   }, []);
@@ -147,6 +143,26 @@ export default function App() {
     });
     return () => s.remove();
   }, [view.kind]);
+
+  // Opening a pack invite link (fursteps.com/join/<token>) asks "Join <pack>?" once signed in.
+  useEffect(() => {
+    Linking.getInitialURL().then((u) => { const t = inviteToken(u); if (t) setInviteLink(t); }).catch(() => undefined);
+    const sub = Linking.addEventListener('url', ({ url }) => { const t = inviteToken(url); if (t) setInviteLink(t); });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!home || !inviteLink) return;
+    const t = inviteLink;
+    setInviteLink(null);
+    packFromInvite(t).then((k) => {
+      if (!k) return Alert.alert('This invite link has expired', 'Or it is for another workplace. Ask the person who sent it for a new one.');
+      if (k.isMine) return Alert.alert(`You're already in ${k.name}`);
+      Alert.alert(`Join ${k.name}?`, `${k.walkers} ${k.walkers === 1 ? 'walker' : 'walkers'} so far.`, [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Join', onPress: () => { packRun(async () => { await joinPackByInvite(t); await loadAll(); setLbStart('packs'); setLbPack(null); setTab('packs'); }); } },
+      ]);
+    }).catch((e) => Alert.alert("That didn't work", e instanceof Error ? e.message : String(e)));
+  }, [home, inviteLink]);
 
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -248,25 +264,26 @@ export default function App() {
     }
   }
 
-  function invitePack(name: string) {
-    Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Open FurSteps, go to Challenges > Pack War and tap Join next to "${name}".` }).catch(() => undefined);
+  // Share the pack's invite link (only the creator can). Links last 14 days and only work inside the company.
+  async function invitePack(id: string, name: string, reset = false) {
+    try {
+      const { url } = await packInvite(id, reset);
+      await Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Tap to join: ${url}` });
+    } catch (e) {
+      Alert.alert("Couldn't make the invite link", e instanceof Error ? e.message : String(e));
+    }
   }
 
   const packActions: PackActions = {
-    create: (name) => packRun(async () => { await createPack(name); await loadAll(); invitePack(name.trim()); }),
-    join: (k) => packRun(async () => {
-      const r = await joinPack(k.id);
-      await loadAll();
-      if (r === 'requested') Alert.alert('Request sent', `The person who made ${k.name} will let you in.`);
-    }),
-    requested: packAsked,
-    requests: packRequests,
-    cancel: (k) => { packRun(async () => { await cancelPackRequest(k.id); await loadAll(); }); },
-    answer: (r, accept) => { packRun(async () => { await answerPackRequest(r.packId, r.userId, accept); await loadAll(); }); },
+    create: (name) => packRun(async () => { const k = await createPack(name); await loadAll(); invitePack(k.id, name.trim()); }),
     rename: (k, name) => packRun(async () => { await renamePack(k.id, name); await loadAll(); }).then(() => undefined),
     people: (k) => packPeople(k.id),
-    invite: (k) => invitePack(k.name),
-    leave: (k) => Alert.alert(`Leave ${k.name}?`, 'You can join again later.', [
+    invite: (k) => { invitePack(k.id, k.name); },
+    resetInvite: (k) => Alert.alert('Reset the invite link?', 'Old links stop working. You can share the new one straight away.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reset', onPress: () => { invitePack(k.id, k.name, true); } },
+    ]),
+    leave: (k) => Alert.alert(`Leave ${k.name}?`, 'To come back, ask for an invite link.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: () => { packRun(async () => { await leavePack(k.id); await loadAll(); }); } },
     ]),
