@@ -65,7 +65,7 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
           <Orb size={ring} progress={filledExact / Math.max(1, ch.paidBowls)} color={C.coral} value={fmt(ch.bowlsFilled)} label="bowls" icon="bowl" />
           <Orb size={ring} progress={home.todaySteps / 10000} color={C.purple} value={fmt(home.todaySteps)} label="steps today" icon="shoe" />
-          <Orb size={ring} progress={Math.min(ch.daysElapsed, ch.days) / ch.days} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total steps" icon="calendar" />
+          <Orb size={ring} progress={(ch.myAvg * Math.min(ch.daysElapsed, ch.days)) / (10000 * ch.days)} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total steps" icon="calendar" />
         </View>
         <Bowl level={pawFill} width={Math.min(210, inner)} id="today" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingHorizontal: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
