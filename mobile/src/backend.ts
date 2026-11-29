@@ -177,15 +177,16 @@ export async function getChallenge(): Promise<Challenge | null> {
 // Names avoid clashing with the Walkers and Packs tabs (Kristina, 29 Nov).
 export const LEVELS = [
   { key: 'puppy', name: 'Puppy', from: 0 },
-  { key: 'trotter', name: 'Trotter', from: 5000 },
+  { key: 'rover', name: 'Rover', from: 5000 },
   { key: 'topdog', name: 'Top Dog', from: 10000 },
 ] as const;
 // Bonus levels after every paid bowl is filled: extra team steps on top of the bowl target.
 // bonusProgress runs 0..1 to +50%; tiers at +10%, +25%, +50%.
+// Each level also adds extra bowls paid by FurSteps (share of the bowls the company bought). Proposed 29 Nov, pending Kristina's pick.
 export const BONUS_LEVELS = [
-  { at: 0.2, extra: '10%', prize: 'Team badge' },
-  { at: 0.5, extra: '25%', prize: 'Shareable team certificate' },
-  { at: 1, extra: '50%', prize: 'Thank-you from the shelter' },
+  { at: 0.2, extra: '10%', bowls: 0.05, prize: 'team badge' },
+  { at: 0.5, extra: '25%', bowls: 0.1, prize: 'shareable certificate' },
+  { at: 1, extra: '50%', bowls: 0.1, prize: 'thank-you from the shelter' },
 ] as const;
 export function levelFor(avg: number) {
   return avg >= 10000 ? LEVELS[2] : avg >= 5000 ? LEVELS[1] : LEVELS[0];

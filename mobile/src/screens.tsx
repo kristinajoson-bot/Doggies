@@ -30,7 +30,8 @@ function DogCard({ dog, onPress }: { dog: Dog | null; onPress: () => void }) {
 
 const GOLD = '#e3a92b';
 export const TIER_COLOURS = [C.coral, C.purple, C.cyan];
-const LEVEL_TOP = 15000; // where the personal pathway bar ends
+// Paw prints for the personal level path, by average steps a day. Named levels sit on 5k and 10k.
+const LEVEL_PAWS = [2500, 5000, 7500, 10000, 12500, 15000];
 
 function Track({ part, colour, h = 14 }: { part: number; colour: string; h?: number }) {
   return (
@@ -50,59 +51,68 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
   const lvl = levelFor(ch.myAvg);
   const li = LEVELS.indexOf(lvl);
   const next = LEVELS[li + 1];
-  const bonusDone = BONUS_LEVELS.filter((b) => ch.bonusProgress >= b.at).length;
+  // The big bowl fills from your last paw print to the next one.
+  const nextPaw = LEVEL_PAWS.find((v) => v > ch.myAvg);
+  const prevPaw = [...LEVEL_PAWS].reverse().find((v) => v <= ch.myAvg) ?? 0;
+  const pawFill = nextPaw ? (ch.myAvg - prevPaw) / (nextPaw - prevPaw) : 1;
   return (
     <View style={{ gap: 16 }}>
       <DogCard dog={dog} onPress={onDogs} />
 
-      <View style={[S.card, { gap: 10 }]}>
-        <Text style={S.eyebrow}>Your goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+      <View style={S.hero}>
+        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Your goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'flex-start' }}>
           <Text style={[S.h1, { fontSize: 40, lineHeight: 44 }]}>{fmt(home.todaySteps)}</Text>
           <Text style={[S.muted, { marginBottom: 6 }]}>steps today</Text>
         </View>
-        <Text style={[S.p, { fontSize: 16 }]}>
-          You're a <Text style={[S.bold, { color: TIER_COLOURS[li] }]}>{lvl.name}</Text> · {fmt(ch.myAvg)} a day on average
+        <Bowl level={pawFill} width={Math.min(210, inner)} id="today" />
+        <Text style={[S.p, { fontSize: 16, textAlign: 'center' }]}>
+          You're a <Text style={S.bold}>{lvl.name}</Text> · {fmt(ch.myAvg)} steps a day on average
         </Text>
-        <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
-          {LEVELS.map((l, i) => {
-            const end = LEVELS[i + 1]?.from ?? LEVEL_TOP;
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingHorizontal: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
+          {LEVEL_PAWS.map((m) => {
+            const state = ch.myAvg >= m ? 'on' : m === nextPaw ? 'next' : 'off';
+            const named = LEVELS.find((l) => l.from === m);
             return (
-              <View key={l.key} style={{ flex: 1, gap: 4 }}>
-                <Track h={10} colour={TIER_COLOURS[i]} part={(ch.myAvg - l.from) / (end - l.from)} />
-                <Text numberOfLines={1} style={[S.muted, { fontSize: 12, textAlign: 'center' }, i === li && { color: TIER_COLOURS[i], fontFamily: F.bodyBold }]}>{l.name}</Text>
+              <View key={m} style={{ alignItems: 'center', width: 44 }}>
+                <PawTile state={state} size={40} />
+                <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k</Text>
+                {named && <Text style={[x.pl, { fontFamily: F.bodyBold, width: 90, marginHorizontal: -23, textAlign: 'center' }, state === 'on' && { color: C.fg }]}>{named.name}</Text>}
               </View>
             );
           })}
         </View>
-        <Text style={S.muted}>{next ? `${fmt(next.from - ch.myAvg)} more steps a day to reach ${next.name}.` : 'Top level. Keep it up!'}</Text>
-      </View>
-
-      <View style={S.hero}>
-        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Team goal · {home.companyName}</Text>
-        <Text style={[S.h1, { alignSelf: 'flex-start', fontSize: 30, lineHeight: 36 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
-        <Bowl level={bonus ? 1 : ch.bowlProgress} width={Math.min(160, inner)} id="team" />
-        <Track colour={bonus ? GOLD : C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
-        {!bonus && <Text style={[S.muted, { textAlign: 'center' }]}>{daysLeft <= 0 ? 'Last day. Finish strong!' : 'Your whole team fills these bowls together.'}</Text>}
+        <Text style={[S.p, { fontSize: 16, textAlign: 'center' }]}>{next ? <><Text style={S.bold}>{fmt(next.from - ch.myAvg)}</Text> more steps a day to reach {next.name}</> : 'Top level. Keep it up!'}</Text>
       </View>
 
       <View style={[S.card, { gap: 10 }]}>
+        <Text style={S.eyebrow}>Team goal</Text>
+        <Text style={[S.h2, { fontSize: 22 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
+        <Track colour={bonus ? GOLD : C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
+        {!bonus && daysLeft <= 0 && <Text style={S.muted}>Last day. Finish strong!</Text>}
+      </View>
+
+      <View style={[S.card, { gap: 12 }]}>
         <Text style={S.eyebrow}>Bonus levels</Text>
-        {!bonus && <Text style={S.muted}>Unlock when every bowl is filled.</Text>}
+        {!bonus && <Text style={S.muted}>Unlocks when your team fills every bowl.</Text>}
         {BONUS_LEVELS.map((b, i) => {
           const from = i ? BONUS_LEVELS[i - 1].at : 0;
-          const got = ch.bonusProgress >= b.at;
+          const won = bonus && ch.bonusProgress >= b.at;
+          const open = bonus && ch.bonusProgress >= from;
           return (
-            <View key={b.extra} style={{ gap: 4, opacity: bonus ? 1 : 0.55 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={[S.bold, { fontSize: 15 }]}>Bonus {i + 1} · {b.extra} more steps</Text>
-                <Text style={[S.muted, { fontSize: 13 }, got && { color: GOLD, fontFamily: F.bodyBold }]}>{got ? 'Won!' : b.prize}</Text>
+            <View key={b.extra} style={{ gap: 6, opacity: open ? 1 : 0.5 }} accessibilityLabel={`Level ${i + 1} bonus, ${won ? 'won' : open ? 'open' : 'locked'}`}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 20 }}>{won ? '🏅' : open ? '🔓' : '🔒'}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[S.bold, { fontSize: 15 }]}>Level {i + 1} bonus</Text>
+                  <Text style={[S.muted, { fontSize: 13 }]}>{b.extra} more team steps · <Text style={S.bold}>+{fmt(Math.max(1, Math.round(ch.paidBowls * b.bowls)))} bowls</Text> and {b.prize}</Text>
+                </View>
+                {won && <Text style={{ color: GOLD, fontFamily: F.bodyBold }}>Won!</Text>}
               </View>
-              <Track h={10} colour={GOLD} part={bonus ? (ch.bonusProgress - from) / (b.at - from) : 0} />
+              {open && !won && <Track h={10} colour={GOLD} part={(ch.bonusProgress - from) / (b.at - from)} />}
             </View>
           );
         })}
-        {bonus && bonusDone < BONUS_LEVELS.length && <Text style={S.muted}>Next prize: {BONUS_LEVELS[bonusDone].prize.toLowerCase()}.</Text>}
       </View>
     </View>
   );
