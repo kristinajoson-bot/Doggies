@@ -280,7 +280,7 @@ function PackWarScreen({ packs, busy, actions, onBack, onOpen }: { packs: Pack[]
     <View style={{ gap: 16 }}>
       <Pressable onPress={onBack} accessibilityRole="button"><Text style={S.linkbtn}>‹ Challenges</Text></Pressable>
       <Text style={S.h1}>Pack War</Text>
-      <PacksList packs={packs} busy={busy} actions={actions} onOpen={onOpen} />
+      <PacksList packs={packs} busy={busy} actions={actions} onOpen={onOpen} joinable />
       {mine.length < 5 && (naming ? (
         <Card style={{ gap: 10 }}>
           <TextInput style={S.input} value={name} onChangeText={(t) => { setName(t); setHint(false); }} placeholder="Pack name" placeholderTextColor={C.muted} maxLength={40}
@@ -580,11 +580,12 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
   );
 }
 
-function PacksList({ packs, busy, actions, onOpen }: { packs: Pack[]; busy: boolean; actions: PackActions; onOpen: (p: Pack) => void }) {
+// Leaderboard shows the ranking only; joining and requests live in Challenges > Pack War (joinable).
+function PacksList({ packs, busy, actions, onOpen, joinable = false }: { packs: Pack[]; busy: boolean; actions: PackActions; onOpen: (p: Pack) => void; joinable?: boolean }) {
   const mine = packs.filter((k) => k.isMine);
   return (
     <View style={{ gap: 12 }}>
-      {actions.requests.map((r) => (
+      {joinable && actions.requests.map((r) => (
         <Card key={`${r.packId}-${r.userId}`} style={{ gap: 10, borderColor: C.pink, borderWidth: 1.5 }}>
           <Text style={[S.bold, { fontSize: 16 }]}>{r.displayName} wants to join {r.packName}</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -606,9 +607,9 @@ function PacksList({ packs, busy, actions, onOpen }: { packs: Pack[]; busy: bool
               <Text style={[S.p, { fontSize: 12 }]}>{plural(k.walkers, 'walker')}</Text>
             </View>
             {k.stepsPerWalker != null ? <View><Text style={x.num}>{fmt(k.stepsPerWalker)}</Text><Text style={[S.muted, { fontSize: 12, textAlign: 'right' }]}>per walker</Text></View> : k.isMine ? <Text style={[S.muted, { fontSize: 22 }]}>›</Text> : null}
-            {!k.isMine && (actions.requested.includes(k.id)
+            {joinable && !k.isMine && (actions.requested.includes(k.id)
               ? <Btn label="Asked" small kind="light" busy={busy} onPress={() => actions.cancel(k)} />
-              : mine.length < 5 && <Btn label="Ask to join" small kind="coral" busy={busy} onPress={() => actions.join(k)} />)}
+              : mine.length < 5 && <Btn label="Join" small kind="coral" busy={busy} onPress={() => actions.join(k)} />)}
           </Pressable>
         );
       }) : (

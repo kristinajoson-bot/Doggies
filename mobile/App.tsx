@@ -249,7 +249,7 @@ export default function App() {
   }
 
   function invitePack(name: string) {
-    Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Open FurSteps, go to Leaderboard > Packs and tap Ask to join next to "${name}".` }).catch(() => undefined);
+    Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Open FurSteps, go to Challenges > Pack War and tap Join next to "${name}".` }).catch(() => undefined);
   }
 
   const packActions: PackActions = {
