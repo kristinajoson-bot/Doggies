@@ -90,9 +90,14 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
         {!bonus && daysLeft <= 0 && <Text style={S.muted}>Last day. Finish strong!</Text>}
       </View>
 
+      {!bonus ? (
+        <View style={[S.card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]} accessibilityLabel="Bonus levels, locked">
+          <Text style={{ fontSize: 20 }}>🔒</Text>
+          <Text style={[S.eyebrow, { flex: 1 }]}>Bonus levels</Text>
+        </View>
+      ) : (
       <View style={[S.card, { gap: 12 }]}>
         <Text style={S.eyebrow}>Bonus levels</Text>
-        {!bonus && <Text style={S.muted}>Unlocks when your team fills every bowl.</Text>}
         {BONUS_LEVELS.map((b, i) => {
           const from = i ? BONUS_LEVELS[i - 1].at : 0;
           const won = bonus && ch.bonusProgress >= b.at;
@@ -109,6 +114,7 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
           );
         })}
       </View>
+      )}
     </View>
   );
 }
