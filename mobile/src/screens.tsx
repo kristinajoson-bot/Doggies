@@ -55,20 +55,19 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
   const nextPaw = LEVEL_PAWS.find((v) => v > ch.myAvg);
   const prevPaw = [...LEVEL_PAWS].reverse().find((v) => v <= ch.myAvg) ?? 0;
   const pawFill = nextPaw ? (ch.myAvg - prevPaw) / (nextPaw - prevPaw) : 1;
+  const ring = Math.floor((inner - 16) / 3);
   return (
     <View style={{ gap: 16 }}>
       <DogCard dog={dog} onPress={onDogs} />
 
       <View style={S.hero}>
         <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Your goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'flex-start' }}>
-          <Text style={[S.h1, { fontSize: 40, lineHeight: 44 }]}>{fmt(home.todaySteps)}</Text>
-          <Text style={[S.muted, { marginBottom: 6 }]}>steps today</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
+          <Orb size={ring} progress={filledExact / Math.max(1, ch.paidBowls)} color={C.coral} value={fmt(ch.bowlsFilled)} label="team bowls" icon="bowl" />
+          <Orb size={ring} progress={home.todaySteps / 10000} color={C.purple} value={fmt(home.todaySteps)} label="today" icon="shoe" />
+          <Orb size={ring} progress={Math.min(ch.daysElapsed, ch.days) / ch.days} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total" icon="calendar" />
         </View>
         <Bowl level={pawFill} width={Math.min(210, inner)} id="today" />
-        <Text style={[S.p, { fontSize: 16, textAlign: 'center' }]}>
-          You're a <Text style={S.bold}>{lvl.name}</Text> · {fmt(ch.myAvg)} steps a day on average
-        </Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingHorizontal: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
           {LEVEL_PAWS.map((m) => {
             const state = ch.myAvg >= m ? 'on' : m === nextPaw ? 'next' : 'off';
