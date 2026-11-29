@@ -3,7 +3,7 @@ import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView
 import appJson from '../app.json';
 
 import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
-import { BONUS_LEVELS, LEVELS, levelFor } from './backend';
+import { BONUS_LEVELS, LEVELS, SHELTER_SHARE, levelFor } from './backend';
 import { Bone, Bowl, DogAvatar, dogPhotos, Orb, PawTile } from './ui/art';
 import { Bar, Btn, Card, Pill, fmt } from './ui/kit';
 import { C, F, S, T, glow } from './ui/theme';
@@ -113,11 +113,13 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
           const won = bonus && ch.bonusProgress >= b.at;
           const open = bonus && ch.bonusProgress >= from;
           return (
-            <View key={b.extra} style={{ gap: 6, opacity: open ? 1 : 0.5 }} accessibilityLabel={`Level ${i + 1} bonus, ${won ? 'won' : open ? 'open' : 'locked'}`}>
+            <View key={b.at} style={{ gap: 6, opacity: open ? 1 : 0.5 }} accessibilityLabel={`Level ${i + 1} bonus, ${won ? 'won' : open ? 'open' : 'locked'}`}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text style={{ fontSize: 20 }}>{won ? '🏆' : open ? '🔓' : '🔒'}</Text>
                 <Text style={[S.bold, { fontSize: 15, flex: 1 }]}>Level {i + 1} bonus</Text>
-                <Text style={[S.muted, { fontSize: 14 }, won && { color: GOLD, fontFamily: F.bodyBold }]}>+{b.extra} steps</Text>
+                <Text style={[S.muted, { fontSize: 14 }, won && { color: GOLD, fontFamily: F.bodyBold }]}>
+                  {won ? `Won +${fmt(Math.max(1, Math.round(ch.paidBowls * b.prizeOfFee / SHELTER_SHARE)))} bowls` : `${fmt(Math.round(ch.paidBowls * (1 + b.extra)))} bowls`}
+                </Text>
               </View>
               {open && !won && <Track h={10} colour={GOLD} part={(ch.bonusProgress - from) / (b.at - from)} />}
             </View>
@@ -415,10 +417,10 @@ function PastTugsScreen({ duels, dogs, myDogId, onBack }: { duels: Duel[]; dogs:
   );
 }
 
-function WalkerRow({ w, rank, slug, days }: { w: Walker; rank: number; slug?: string; days?: number }) {
-  const first = rank === 1 && !w.isMe;
+function WalkerRow({ w, rank, slug, days, tint }: { w: Walker; rank: number; slug?: string; days?: number; tint?: string }) {
+  const first = rank === 1 && !w.isMe && !tint;
   return (
-    <View style={[x.lb, { gap: 10 }, first && x.lbFirst, w.isMe && x.lbMine]}>
+    <View style={[x.lb, { gap: 10 }, first && x.lbFirst, w.isMe && x.lbMine, tint && { borderColor: tint, borderWidth: w.isMe ? 3 : 1.5 }]}>
       <View style={[x.rank, first && { backgroundColor: C.cyan, borderColor: C.cyan }, w.isMe && { backgroundColor: C.pink, borderColor: C.pink }]}>
         <Text style={[x.rankText, (first || w.isMe) && { color: C.dark }]}>{rank}</Text>
       </View>
@@ -510,14 +512,14 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
                     out.push(
                       <View key={`band-${l.key}`} style={{ gap: 4, marginTop: 8 }}
                         onLayout={(e) => { if (!me && l.key === myTier) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }}>
-                        <Text style={[x.tierHead, { color: TIER_COLOURS[i] }]}>{l.name}{l.key === myTier ? ' · you' : ''}</Text>
+                        <Text style={[x.tierHead, { color: TIER_COLOURS[i] }]}>{l.name}</Text>
                         <View style={[x.band, { backgroundColor: TIER_COLOURS[i], marginTop: 0 }]} />
                       </View>,
                     );
                     group.forEach((w) => out.push(
-                      <View key={`${w.displayName}-${ranked.indexOf(w)}`} style={[x.tierRow, { borderLeftColor: TIER_COLOURS[i] }]}
+                      <View key={`${w.displayName}-${ranked.indexOf(w)}`} 
                         onLayout={(e) => { if (w.isMe) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }}>
-                        <WalkerRow w={w} rank={ranked.indexOf(w) + 1} slug={slug(w.dogId)} days={days} />
+                        <WalkerRow w={w} rank={ranked.indexOf(w) + 1} slug={slug(w.dogId)} days={days} tint={TIER_COLOURS[i]} />
                       </View>,
                     ));
                   });
@@ -810,7 +812,6 @@ const x = StyleSheet.create({
   chalTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, color: C.fg },
   tierHead: { fontFamily: F.display, fontSize: 18 },
   band: { height: 4, borderRadius: 2, marginTop: 6 },
-  tierRow: { borderLeftWidth: 4, borderRadius: 22, paddingLeft: 0 },
   lb: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14 },
   lbFirst: { borderColor: C.cyan, ...glow(C.cyan, 18, 0.25) },
   lbMine: { backgroundColor: C.pinkSoft, borderWidth: 1.5, borderColor: C.pink, ...glow(C.pink, 28, 0.28) },

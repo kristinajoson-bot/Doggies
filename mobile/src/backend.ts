@@ -182,12 +182,14 @@ export const LEVELS = [
 ] as const;
 // Bonus levels after every paid bowl is filled: extra team steps on top of the bowl target.
 // bonusProgress runs 0..1 to +50%; tiers at +10%, +25%, +50%.
-// Prizes (e.g. extra FurSteps bowls) are being costed by the Business Model thread; not shown in the app yet.
+// Target = paid bowls x (1 + extra). Prize = extra bowls FurSteps adds, as a share of the fee
+// (1%, 2%, 2%; bowls are 15% of the fee). Business Model thread recommendation 29 Nov, pending Kristina's OK.
 export const BONUS_LEVELS = [
-  { at: 0.2, extra: '10%' },
-  { at: 0.5, extra: '25%' },
-  { at: 1, extra: '50%' },
+  { at: 0.2, extra: 0.1, prizeOfFee: 0.01 },
+  { at: 0.5, extra: 0.25, prizeOfFee: 0.02 },
+  { at: 1, extra: 0.5, prizeOfFee: 0.02 },
 ] as const;
+export const SHELTER_SHARE = 0.15;
 export function levelFor(avg: number) {
   return avg >= 10000 ? LEVELS[2] : avg >= 5000 ? LEVELS[1] : LEVELS[0];
 }
