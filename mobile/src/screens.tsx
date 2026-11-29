@@ -2,7 +2,7 @@ import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from '
 import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import appJson from '../app.json';
 
-import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
+import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, PackRequest, Walker } from './backend';
 import { BONUS_LEVELS, LEVELS, SHELTER_SHARE, levelFor } from './backend';
 import { Bone, Bowl, DogAvatar, dogPhotos, Orb, PawTile } from './ui/art';
 import { Bar, Btn, Card, Pill, fmt } from './ui/kit';
@@ -468,6 +468,10 @@ export type PackActions = {
   invite: (p: Pack) => void;
   rename: (p: Pack, name: string) => Promise<void>;
   people: (p: Pack) => Promise<{ people: Walker[]; hidden: number }>;
+  requested: string[]; // packs I've asked to join
+  requests: PackRequest[]; // colleagues asking to join packs I made
+  cancel: (p: Pack) => void;
+  answer: (r: PackRequest, accept: boolean) => void;
 };
 
 export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack, days = null, myAvg = null, onScrollTo }: {
@@ -580,6 +584,15 @@ function PacksList({ packs, busy, actions, onOpen }: { packs: Pack[]; busy: bool
   const mine = packs.filter((k) => k.isMine);
   return (
     <View style={{ gap: 12 }}>
+      {actions.requests.map((r) => (
+        <Card key={`${r.packId}-${r.userId}`} style={{ gap: 10, borderColor: C.pink, borderWidth: 1.5 }}>
+          <Text style={[S.bold, { fontSize: 16 }]}>{r.displayName} wants to join {r.packName}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn label="Let in" small kind="coral" busy={busy} onPress={() => actions.answer(r, true)} />
+            <Btn label="No thanks" small kind="light" busy={busy} onPress={() => actions.answer(r, false)} />
+          </View>
+        </Card>
+      ))}
       {packs.length ? packs.map((k, i) => {
         const first = i === 0 && !k.isMine;
         return (
@@ -593,7 +606,9 @@ function PacksList({ packs, busy, actions, onOpen }: { packs: Pack[]; busy: bool
               <Text style={[S.p, { fontSize: 12 }]}>{plural(k.walkers, 'walker')}</Text>
             </View>
             {k.stepsPerWalker != null ? <View><Text style={x.num}>{fmt(k.stepsPerWalker)}</Text><Text style={[S.muted, { fontSize: 12, textAlign: 'right' }]}>per walker</Text></View> : k.isMine ? <Text style={[S.muted, { fontSize: 22 }]}>›</Text> : null}
-            {!k.isMine && mine.length < 5 && <Btn label="Join" small kind="coral" busy={busy} onPress={() => actions.join(k)} />}
+            {!k.isMine && (actions.requested.includes(k.id)
+              ? <Btn label="Asked" small kind="light" busy={busy} onPress={() => actions.cancel(k)} />
+              : mine.length < 5 && <Btn label="Ask to join" small kind="coral" busy={busy} onPress={() => actions.join(k)} />)}
           </Pressable>
         );
       }) : (

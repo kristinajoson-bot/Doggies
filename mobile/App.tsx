@@ -7,7 +7,7 @@ import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 
 import {
-  acceptDuel, cancelDuel, companyBoard, getChallenge, type Challenge, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, getHome, joinPack, leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
+  acceptDuel, cancelDuel, companyBoard, getChallenge, type Challenge, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, cancelPackRequest, answerPackRequest, myPackRequests, packRequestsToAnswer, type PackRequest, getHome, joinPack, leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
   setOnBoard, signInForReview, signOut, supabase, syncSteps, verifyCode, walkerBoard, withdrawStepConsent,
   type CompanyRow, type Dog, type Duel, type Home, type Pack, type Walker,
 } from './src/backend';
@@ -47,6 +47,8 @@ export default function App() {
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [walkers, setWalkers] = useState<Walker[]>([]);
   const [packs, setPacks] = useState<Pack[]>([]);
+  const [packAsked, setPackAsked] = useState<string[]>([]);
+  const [packRequests, setPackRequests] = useState<PackRequest[]>([]);
   const [duels, setDuels] = useState<Duel[]>([]);
   const [lbStart, setLbStart] = useState<'walkers' | 'packs' | 'companies'>('walkers');
   const [lbPack, setLbPack] = useState<string | null>(null);
@@ -90,6 +92,9 @@ export default function App() {
     setCompanies(c);
     setAllTime(all);
     setPacks(k);
+    const [asked, toAnswer] = await Promise.all([myPackRequests(), packRequestsToAnswer()]);
+    setPackAsked(asked);
+    setPackRequests(toAnswer);
     setDuels(t);
     return h;
   }, []);
@@ -244,12 +249,20 @@ export default function App() {
   }
 
   function invitePack(name: string) {
-    Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Open FurSteps, go to Leaderboard > Packs and tap Join next to "${name}".` }).catch(() => undefined);
+    Share.share({ message: `Join my FurSteps pack "${name}"! Every step fills a bowl for a shelter dog. Open FurSteps, go to Leaderboard > Packs and tap Ask to join next to "${name}".` }).catch(() => undefined);
   }
 
   const packActions: PackActions = {
     create: (name) => packRun(async () => { await createPack(name); await loadAll(); invitePack(name.trim()); }),
-    join: (k) => packRun(async () => { await joinPack(k.id); await loadAll(); }),
+    join: (k) => packRun(async () => {
+      const r = await joinPack(k.id);
+      await loadAll();
+      if (r === 'requested') Alert.alert('Request sent', `The person who made ${k.name} will let you in.`);
+    }),
+    requested: packAsked,
+    requests: packRequests,
+    cancel: (k) => { packRun(async () => { await cancelPackRequest(k.id); await loadAll(); }); },
+    answer: (r, accept) => { packRun(async () => { await answerPackRequest(r.packId, r.userId, accept); await loadAll(); }); },
     rename: (k, name) => packRun(async () => { await renamePack(k.id, name); await loadAll(); }).then(() => undefined),
     people: (k) => packPeople(k.id),
     invite: (k) => invitePack(k.name),

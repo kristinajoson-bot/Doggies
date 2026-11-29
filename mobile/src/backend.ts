@@ -272,10 +272,40 @@ export async function createPack(name: string): Promise<{ id: string; code: stri
   return { id: r.id, code: r.code };
 }
 
-export async function joinPack(id: string): Promise<string> {
-  const { data, error } = await supabase.rpc('join_pack_by_id', { p_id: id });
+// Ask to join: the pack creator approves (migration 016). Before 016 is applied, falls back to joining straight away.
+export async function joinPack(id: string): Promise<'member' | 'requested'> {
+  const { data, error } = await supabase.rpc('request_join_pack', { p_id: id });
+  if (error && /request_join_pack/.test(error.message ?? '')) {
+    const old = await supabase.rpc('join_pack_by_id', { p_id: id });
+    fail(old.error);
+    return 'member';
+  }
   fail(error);
-  return data as string;
+  return data === 'member' ? 'member' : 'requested';
+}
+
+export async function cancelPackRequest(id: string) {
+  const { error } = await supabase.rpc('cancel_pack_request', { p_id: id });
+  fail(error);
+}
+
+// Packs I've asked to join. Empty if migration 016 isn't applied yet.
+export async function myPackRequests(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('my_pack_requests');
+  if (error) return [];
+  return ((data as Record<string, any>[]) ?? []).map((r) => r.pack_id);
+}
+
+export type PackRequest = { packId: string; packName: string; userId: string; displayName: string };
+export async function packRequestsToAnswer(): Promise<PackRequest[]> {
+  const { data, error } = await supabase.rpc('pack_requests_to_answer');
+  if (error) return [];
+  return ((data as Record<string, any>[]) ?? []).map((r) => ({ packId: r.pack_id, packName: r.pack_name, userId: r.user_id, displayName: r.display_name }));
+}
+
+export async function answerPackRequest(packId: string, userId: string, accept: boolean) {
+  const { error } = await supabase.rpc('answer_pack_request', { p_id: packId, p_user: userId, p_accept: accept });
+  fail(error);
 }
 
 export async function leavePack(id: string) {
