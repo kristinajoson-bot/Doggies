@@ -501,7 +501,7 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
         <Pill grow label="Packs" on={tab === 'packs'} onPress={() => setTab('packs')} />
         {companies.length >= 5 && <Pill grow label="Companies" on={tab === 'companies'} onPress={() => setTab('companies')} />}
       </View>
-      {tab !== 'companies' && <Text style={S.eyebrow}>{emoji ? `${emoji} ` : ''}{tab === 'packs' ? `Packs at ${companyName} only` : companyName}</Text>}
+      {tab !== 'companies' && <Text style={S.eyebrow}>{emoji ? `${emoji} ` : ''}{tab === 'packs' ? `Packs at ${companyName} only` : `Walkers at ${companyName} only`}</Text>}
       {tab === 'walkers' ? (
         <>
           {!onBoard && (
