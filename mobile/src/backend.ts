@@ -174,10 +174,18 @@ export async function getChallenge(): Promise<Challenge | null> {
 }
 
 // Personal level from average daily steps. Also used for the leaderboard divisions.
+// Names avoid clashing with the Walkers and Packs tabs (Kristina, 29 Nov).
 export const LEVELS = [
   { key: 'puppy', name: 'Puppy', from: 0 },
-  { key: 'walker', name: 'Walker', from: 5000 },
-  { key: 'leader', name: 'Pack Leader', from: 10000 },
+  { key: 'trotter', name: 'Trotter', from: 5000 },
+  { key: 'topdog', name: 'Top Dog', from: 10000 },
+] as const;
+// Bonus levels after every paid bowl is filled: extra team steps on top of the bowl target.
+// bonusProgress runs 0..1 to +50%; tiers at +10%, +25%, +50%.
+export const BONUS_LEVELS = [
+  { at: 0.2, extra: '10%', prize: 'Team badge' },
+  { at: 0.5, extra: '25%', prize: 'Shareable team certificate' },
+  { at: 1, extra: '50%', prize: 'Thank-you from the shelter' },
 ] as const;
 export function levelFor(avg: number) {
   return avg >= 10000 ? LEVELS[2] : avg >= 5000 ? LEVELS[1] : LEVELS[0];

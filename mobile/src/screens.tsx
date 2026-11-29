@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import appJson from '../app.json';
 
 import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
-import { LEVELS, levelFor } from './backend';
+import { BONUS_LEVELS, LEVELS, levelFor } from './backend';
 import { Bone, Bowl, DogAvatar, dogPhotos, Orb, PawTile } from './ui/art';
 import { Bar, Btn, Card, Pill, fmt } from './ui/kit';
 import { C, F, S, T, glow } from './ui/theme';
@@ -29,39 +29,81 @@ function DogCard({ dog, onPress }: { dog: Dog | null; onPress: () => void }) {
 }
 
 const GOLD = '#e3a92b';
+export const TIER_COLOURS = [C.coral, C.purple, C.cyan];
+const LEVEL_TOP = 15000; // where the personal pathway bar ends
 
-// Today with the shared company bar (FURSB-83).
+function Track({ part, colour, h = 14 }: { part: number; colour: string; h?: number }) {
+  return (
+    <View style={{ height: h, borderRadius: h / 2, backgroundColor: C.surface, overflow: 'hidden', width: '100%' }}>
+      <View style={{ width: `${Math.max(0, Math.min(1, part)) * 100}%`, height: '100%', backgroundColor: colour, borderRadius: h / 2 }} />
+    </View>
+  );
+}
+
+// Today with your own goal and the shared company bowls (FURSB-83).
 function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: Dog | null; onDogs: () => void }) {
   const { width } = useWindowDimensions();
   const inner = Math.min(width, 440) - 40 - 44;
   const bonus = ch.stage === 4;
   const filledExact = ch.bowlsFilled + (bonus ? 0 : ch.bowlProgress);
   const daysLeft = ch.days - ch.daysElapsed;
+  const lvl = levelFor(ch.myAvg);
+  const li = LEVELS.indexOf(lvl);
+  const next = LEVELS[li + 1];
+  const bonusDone = BONUS_LEVELS.filter((b) => ch.bonusProgress >= b.at).length;
   return (
     <View style={{ gap: 16 }}>
       <DogCard dog={dog} onPress={onDogs} />
-      <View style={S.hero}>
-        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>{home.companyName} · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
-        <Text style={[S.h1, { alignSelf: 'flex-start', fontSize: 30, lineHeight: 36 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
-        <Bowl level={bonus ? 1 : ch.bowlProgress} width={Math.min(180, inner)} id="team" />
-        <View style={{ width: '100%', gap: 6 }} accessibilityLabel={`${ch.bowlsFilled} of ${ch.paidBowls} bowls filled`}>
-          <View style={{ height: 14, borderRadius: 7, backgroundColor: C.surface, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.min(1, filledExact / Math.max(1, ch.paidBowls)) * 100}%`, height: '100%', backgroundColor: bonus ? GOLD : C.purple, borderRadius: 7 }} />
-          </View>
+
+      <View style={[S.card, { gap: 10 }]}>
+        <Text style={S.eyebrow}>Your goal · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <Text style={[S.h1, { fontSize: 40, lineHeight: 44 }]}>{fmt(home.todaySteps)}</Text>
+          <Text style={[S.muted, { marginBottom: 6 }]}>steps today</Text>
         </View>
-        {bonus ? (
-          <View style={{ width: '100%', gap: 6 }}>
-            <Text style={[S.bold, { fontSize: 16 }]}>Community goal</Text>
-            <View style={{ height: 14, borderRadius: 7, backgroundColor: C.surface, overflow: 'hidden' }}>
-              <View style={{ width: `${ch.bonusProgress * 100}%`, height: '100%', backgroundColor: GOLD }} />
-            </View>
-            <Text style={S.muted}>Every bowl is filled. Keep walking as a team to hit the bonus goal and earn your team certificate.</Text>
-          </View>
-        ) : (
-          <Text style={[S.muted, { textAlign: 'center' }]}>{daysLeft <= 0 ? 'Last day. Every bowl is guaranteed, so finish strong!' : 'Your whole team fills these bowls together. Every bowl is guaranteed.'}</Text>
-        )}
+        <Text style={[S.p, { fontSize: 16 }]}>
+          You're a <Text style={[S.bold, { color: TIER_COLOURS[li] }]}>{lvl.name}</Text> · {fmt(ch.myAvg)} a day on average
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
+          {LEVELS.map((l, i) => {
+            const end = LEVELS[i + 1]?.from ?? LEVEL_TOP;
+            return (
+              <View key={l.key} style={{ flex: 1, gap: 4 }}>
+                <Track h={10} colour={TIER_COLOURS[i]} part={(ch.myAvg - l.from) / (end - l.from)} />
+                <Text numberOfLines={1} style={[S.muted, { fontSize: 12, textAlign: 'center' }, i === li && { color: TIER_COLOURS[i], fontFamily: F.bodyBold }]}>{l.name}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Text style={S.muted}>{next ? `${fmt(next.from - ch.myAvg)} more steps a day to reach ${next.name}.` : 'Top level. Keep it up!'}</Text>
       </View>
-      <Text style={[S.muted, { textAlign: 'center' }]}>{fmt(home.todaySteps)} steps today</Text>
+
+      <View style={S.hero}>
+        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>Team goal · {home.companyName}</Text>
+        <Text style={[S.h1, { alignSelf: 'flex-start', fontSize: 30, lineHeight: 36 }]}>{bonus ? 'Every bowl filled!' : `${fmt(ch.bowlsFilled)} of ${fmt(ch.paidBowls)} bowls filled`}</Text>
+        <Bowl level={bonus ? 1 : ch.bowlProgress} width={Math.min(160, inner)} id="team" />
+        <Track colour={bonus ? GOLD : C.purple} part={filledExact / Math.max(1, ch.paidBowls)} />
+        {!bonus && <Text style={[S.muted, { textAlign: 'center' }]}>{daysLeft <= 0 ? 'Last day. Finish strong!' : 'Your whole team fills these bowls together.'}</Text>}
+      </View>
+
+      <View style={[S.card, { gap: 10 }]}>
+        <Text style={S.eyebrow}>Bonus levels</Text>
+        {!bonus && <Text style={S.muted}>Unlock when every bowl is filled.</Text>}
+        {BONUS_LEVELS.map((b, i) => {
+          const from = i ? BONUS_LEVELS[i - 1].at : 0;
+          const got = ch.bonusProgress >= b.at;
+          return (
+            <View key={b.extra} style={{ gap: 4, opacity: bonus ? 1 : 0.55 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={[S.bold, { fontSize: 15 }]}>Bonus {i + 1} · {b.extra} more steps</Text>
+                <Text style={[S.muted, { fontSize: 13 }, got && { color: GOLD, fontFamily: F.bodyBold }]}>{got ? 'Won!' : b.prize}</Text>
+              </View>
+              <Track h={10} colour={GOLD} part={bonus ? (ch.bonusProgress - from) / (b.at - from) : 0} />
+            </View>
+          );
+        })}
+        {bonus && bonusDone < BONUS_LEVELS.length && <Text style={S.muted}>Next prize: {BONUS_LEVELS[bonusDone].prize.toLowerCase()}.</Text>}
+      </View>
     </View>
   );
 }
@@ -390,17 +432,23 @@ export type PackActions = {
   people: (p: Pack) => Promise<{ people: Walker[]; hidden: number }>;
 };
 
-export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack, days = null, myAvg = null }: {
-  days?: number | null; myAvg?: number | null;
+export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack, days = null, myAvg = null, onScrollTo }: {
+  days?: number | null; myAvg?: number | null; onScrollTo?: (y: number) => void;
   walkers: Walker[]; packs: Pack[]; companies: CompanyRow[]; onBoard: boolean; companyName: string; busy: boolean; onJoin: () => void; dogs: Dog[]; actions: PackActions;
   startOn?: 'walkers' | 'packs' | 'companies'; startPack?: string | null;
 }) {
   const [tab, setTab] = useState<'walkers' | 'packs' | 'companies'>(startOn);
   const [open, setOpen] = useState<Pack | null>(() => packs.find((k) => k.id === startPack) ?? null);
-  // Open on the walker's own division (from their daily average); tap to see the others.
+  // Scroll to the walker's own row (or their tier) when the board opens.
   const me = walkers.find((w) => w.isMe);
-  const avg = me && days ? me.steps / days : myAvg ?? 0;
-  const [div, setDiv] = useState(() => levelFor(avg).key);
+  const myTier = levelFor(me && days ? me.steps / days : myAvg ?? 0).key;
+  const pos = useRef({ root: -1, list: -1, target: -1, done: false });
+  const tryScroll = () => {
+    const p = pos.current;
+    if (p.done || p.root < 0 || p.list < 0 || p.target < 0 || !onScrollTo) return;
+    p.done = true;
+    onScrollTo(Math.max(0, p.root + p.list + p.target - 140));
+  };
   const slug = (id: string | null) => dogs.find((d) => d.id === id)?.slug;
   const fresh = open && packs.find((k) => k.id === open.id);
   if (fresh) {
@@ -408,7 +456,7 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
   }
   const emoji = companies.find((c) => c.isMine)?.emoji;
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 16 }} onLayout={(e) => { pos.current.root = e.nativeEvent.layout.y; tryScroll(); }}>
       <Text style={S.h1}>Leaderboard</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pill grow label="Walkers" on={tab === 'walkers'} onPress={() => setTab('walkers')} />
@@ -427,27 +475,39 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
           {!walkers.length ? (
             <Card><Text style={[S.bold, { fontSize: 16 }]}>No walkers here yet.</Text></Card>
           ) : days ? (
-            // Divisions by average daily steps: Puppy, Walker, Pack Leader (FURSB-83).
+            // One ranked list, grouped into colour bands by daily average (FURSB-83).
             <>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {LEVELS.map((l, i) => <Pill grow flex={i === 2 ? 1.5 : 1} key={l.key} label={l.name} on={div === l.key} onPress={() => setDiv(l.key)} />)}
-              </View>
-              {(() => {
-                const l = LEVELS.find((v) => v.key === div) ?? LEVELS[0];
-                const group = walkers.filter((w) => levelFor(w.steps / days).key === l.key);
-                const range = l.key === LEVELS[2].key ? `${fmt(l.from)}+ steps a day` : `${fmt(l.from)} to ${fmt((LEVELS[LEVELS.indexOf(l) + 1]?.from ?? 0) - 1)} steps a day`;
-                return (
-                  <View style={{ gap: 12 }}>
-                    <Text style={S.muted}>{plural(group.length, 'walker')} · {range}</Text>
-                    {group.length ? (
-                      <>
-                        <WalkerHead perDay />
-                        {group.map((w, i) => <WalkerRow key={`${w.displayName}-${i}`} w={w} rank={i + 1} slug={slug(w.dogId)} days={days} />)}
-                      </>
-                    ) : <Card><Text style={S.muted}>No one in this division yet.</Text></Card>}
+                {LEVELS.map((l, i) => (
+                  <View key={l.key} style={[x.tierKey, { borderColor: TIER_COLOURS[i] }, l.key === myTier && { backgroundColor: TIER_COLOURS[i] }]}>
+                    <Text numberOfLines={1} style={[S.bold, { fontSize: 14, color: l.key === myTier ? '#ffffff' : TIER_COLOURS[i] }]}>{l.name}</Text>
+                    <Text numberOfLines={1} style={[S.muted, { fontSize: 11 }, l.key === myTier && { color: '#ffffff' }]}>{LEVELS[i + 1] ? `${fmt(l.from / 1000)}-${fmt(LEVELS[i + 1].from / 1000)}k a day` : `${fmt(l.from / 1000)}k+ a day`}</Text>
                   </View>
-                );
-              })()}
+                ))}
+              </View>
+              <WalkerHead perDay />
+              <View style={{ gap: 10 }} onLayout={(e) => { pos.current.list = e.nativeEvent.layout.y; tryScroll(); }}>
+                {(() => {
+                  const ranked = [...walkers].sort((p, q) => q.steps - p.steps);
+                  const out: ReactNode[] = [];
+                  [...LEVELS].reverse().forEach((l) => {
+                    const i = LEVELS.indexOf(l);
+                    const group = ranked.filter((w) => levelFor(w.steps / days).key === l.key);
+                    if (!group.length) return;
+                    out.push(
+                      <View key={`band-${l.key}`} style={[x.band, { backgroundColor: TIER_COLOURS[i] }]}
+                        onLayout={(e) => { if (!me && l.key === myTier) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }} />,
+                    );
+                    group.forEach((w) => out.push(
+                      <View key={`${w.displayName}-${ranked.indexOf(w)}`} style={[x.tierRow, { borderLeftColor: TIER_COLOURS[i] }]}
+                        onLayout={(e) => { if (w.isMe) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }}>
+                        <WalkerRow w={w} rank={ranked.indexOf(w) + 1} slug={slug(w.dogId)} days={days} />
+                      </View>,
+                    ));
+                  });
+                  return out;
+                })()}
+              </View>
             </>
           ) : (
             <>
@@ -732,6 +792,9 @@ const x = StyleSheet.create({
   chal: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 18, gap: 10, backgroundColor: C.card },
   chalKind: { fontFamily: F.monoBold, fontSize: 12, letterSpacing: 0.8 },
   chalTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, color: C.fg },
+  tierKey: { flex: 1, borderWidth: 1.5, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' },
+  band: { height: 4, borderRadius: 2, marginTop: 6 },
+  tierRow: { borderLeftWidth: 4, borderRadius: 22, paddingLeft: 0 },
   lb: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14 },
   lbFirst: { borderColor: C.cyan, ...glow(C.cyan, 18, 0.25) },
   lbMine: { backgroundColor: C.pinkSoft, borderWidth: 1.5, borderColor: C.pink, ...glow(C.pink, 28, 0.28) },

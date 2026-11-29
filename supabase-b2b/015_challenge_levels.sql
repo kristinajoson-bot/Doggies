@@ -1,5 +1,5 @@
 -- FURSB-83 (Kristina, 16 Nov + "go" 29 Nov): 4-week challenge, one shared company bowl bar
--- that gets harder in three stages (Puppy, Walker, Pack Leader), then a bonus round.
+-- that gets harder in three hidden stages (names not shown in the app), then 3 bonus levels.
 -- Personal level and leaderboard divisions come from each person's daily average (app side).
 -- Steps per bowl are never returned: the app only gets counts and fractions.
 
@@ -59,9 +59,9 @@ begin
     rest := team - b1 * s1 - b2 * s2;
     stage := 3; bowls_filled := b1 + b2 + floor(rest / s3)::int; bowl_progress := (rest - floor(rest / s3) * s3) / s3;
   else
-    -- Bonus round: community goal of another 25% on top. No extra bowls unless paid for.
+    -- Bonus levels: up to another 50% on top (tiers at +10%, +25%, +50% in the app). No extra bowls unless paid for.
     stage := 4; bowls_filled := v_paid; bowl_progress := 1;
-    bonus_progress := least((team - total) / (total * 0.25), 1);
+    bonus_progress := least((team - total) / (total * 0.5), 1);
   end if;
   return next;
 end $$;
