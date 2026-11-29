@@ -1,4 +1,4 @@
-export const config = { matcher: '/((?!privacy|terms|fonts/|img/|robots.txt).*)' };
+export const config = { matcher: '/((?!privacy|terms|fonts/|img/|robots.txt|join/|\\.well-known/).*)' };
 
 // Password-only preview lock. Shows a FurSteps password page (no username box).
 // The password lives only in the Vercel env var SITE_PASSWORD.
