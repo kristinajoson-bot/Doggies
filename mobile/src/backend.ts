@@ -153,6 +153,36 @@ export async function getHome(): Promise<Home | null> {
   };
 }
 
+// FURSB-83: one shared company bowl bar in three stages, then a bonus round.
+// The server never sends steps per bowl, only counts and fractions.
+export type Challenge = {
+  from: string; to: string; daysElapsed: number; days: number; walkers: number; paidBowls: number;
+  bowlsFilled: number; stage: 1 | 2 | 3 | 4; stageEnds: [number, number, number]; bowlProgress: number; bonusProgress: number; myAvg: number;
+};
+
+export async function getChallenge(): Promise<Challenge | null> {
+  const w = await roundWindow();
+  const { data, error } = await supabase.rpc('my_challenge', { p_today: w.today });
+  if (error) return null; // older server: Today falls back to personal bowls
+  const r = (data as Record<string, any>[] | null)?.[0];
+  if (!r) return null;
+  return {
+    from: r.ch_from, to: r.ch_to, daysElapsed: r.days_elapsed, days: Math.round((Date.parse(r.ch_to) - Date.parse(r.ch_from)) / 86400000) + 1,
+    walkers: r.walkers, paidBowls: r.paid_bowls, bowlsFilled: r.bowls_filled, stage: r.stage, stageEnds: r.stage_ends,
+    bowlProgress: Number(r.bowl_progress), bonusProgress: Number(r.bonus_progress), myAvg: r.my_avg,
+  };
+}
+
+// Personal level from average daily steps. Also used for the leaderboard divisions.
+export const LEVELS = [
+  { key: 'puppy', name: 'Puppy', from: 0 },
+  { key: 'walker', name: 'Walker', from: 5000 },
+  { key: 'leader', name: 'Pack Leader', from: 10000 },
+] as const;
+export function levelFor(avg: number) {
+  return avg >= 10000 ? LEVELS[2] : avg >= 5000 ? LEVELS[1] : LEVELS[0];
+}
+
 export type Dog = { id: string; slug: string; name: string; age: string | null; breed: string | null; story: string | null; shelter: string };
 
 export async function listDogs(): Promise<Dog[]> {

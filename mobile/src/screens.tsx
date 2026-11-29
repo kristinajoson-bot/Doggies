@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import appJson from '../app.json';
 
-import type { Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
+import type { Challenge, Colleague, CompanyRow, Dog, Duel, Home, Pack, Walker } from './backend';
+import { LEVELS, levelFor } from './backend';
 import { Bone, Bowl, DogAvatar, dogPhotos, Orb, PawTile } from './ui/art';
 import { Bar, Btn, Card, Pill, fmt } from './ui/kit';
 import { C, F, S, T, glow } from './ui/theme';
@@ -27,10 +28,77 @@ function DogCard({ dog, onPress }: { dog: Dog | null; onPress: () => void }) {
   );
 }
 
-export function TodayScreen({ home, dog, healthName, busy, onDogs, onCelebrate }: {
-  home: Home; dog: Dog | null; healthName: string; busy: boolean; onDogs: () => void; onCelebrate: (milestone: number) => void;
+const STAGE_COLOURS = [C.coral, C.purple, C.cyan];
+const GOLD = '#e3a92b';
+const STAGE_NAMES = ['Puppy', 'Walker', 'Pack Leader'];
+
+// Today with the shared company bar (FURSB-83).
+function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: Dog | null; onDogs: () => void }) {
+  const { width } = useWindowDimensions();
+  const inner = Math.min(width, 440) - 40 - 44;
+  const bonus = ch.stage === 4;
+  const stageIdx = Math.min(ch.stage, 3) - 1;
+  const starts = [0, ch.stageEnds[0], ch.stageEnds[1]];
+  const sizes = [ch.stageEnds[0], ch.stageEnds[1] - ch.stageEnds[0], ch.stageEnds[2] - ch.stageEnds[1]];
+  const filledExact = ch.bowlsFilled + (bonus ? 0 : ch.bowlProgress);
+  const lvl = levelFor(ch.myAvg);
+  const nextLvl = LEVELS.find((l) => l.from > ch.myAvg);
+  const daysLeft = ch.days - ch.daysElapsed;
+  return (
+    <View style={{ gap: 16 }}>
+      <DogCard dog={dog} onPress={onDogs} />
+      <View style={S.hero}>
+        <Text style={[S.eyebrow, { alignSelf: 'flex-start' }]}>{home.companyName} · day {Math.min(ch.daysElapsed, ch.days)} of {ch.days}</Text>
+        <Text style={[S.h1, { alignSelf: 'flex-start', fontSize: 30, lineHeight: 36 }]}>{bonus ? 'Bonus round!' : `${STAGE_NAMES[stageIdx]} stage`}</Text>
+        <Bowl level={bonus ? 1 : ch.bowlProgress} width={Math.min(180, inner)} id="team" />
+        <Text style={[S.p, { fontSize: 16, textAlign: 'center' }]}>
+          <Text style={S.bold}>{fmt(ch.bowlsFilled)}</Text> of {fmt(ch.paidBowls)} bowls filled by your team
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 4, width: '100%' }} accessibilityLabel={`${ch.bowlsFilled} of ${ch.paidBowls} bowls filled`}>
+          {sizes.map((n, i) => {
+            const part = Math.max(0, Math.min(1, (filledExact - starts[i]) / n));
+            return (
+              <View key={i} style={{ flex: n, gap: 6 }}>
+                <View style={{ height: 14, borderRadius: 7, backgroundColor: C.surface, overflow: 'hidden' }}>
+                  <View style={{ width: `${part * 100}%`, height: '100%', backgroundColor: bonus ? GOLD : STAGE_COLOURS[i], borderRadius: 7 }} />
+                </View>
+                <Text numberOfLines={1} style={[x.stageLbl, i === stageIdx && !bonus && { color: STAGE_COLOURS[i] }]}>{STAGE_NAMES[i]}</Text>
+              </View>
+            );
+          })}
+        </View>
+        {bonus ? (
+          <View style={{ width: '100%', gap: 6 }}>
+            <Text style={[S.bold, { fontSize: 16 }]}>Community goal</Text>
+            <View style={{ height: 14, borderRadius: 7, backgroundColor: C.surface, overflow: 'hidden' }}>
+              <View style={{ width: `${ch.bonusProgress * 100}%`, height: '100%', backgroundColor: GOLD }} />
+            </View>
+            <Text style={S.muted}>Every bowl is filled. Keep walking for the bonus badge.</Text>
+          </View>
+        ) : (
+          <Text style={[S.muted, { textAlign: 'center' }]}>{daysLeft <= 0 ? 'Last day. Every bowl is guaranteed, so finish strong!' : 'Every step from everyone fills the bar. The bowls are guaranteed.'}</Text>
+        )}
+      </View>
+      <View style={[S.card, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
+        <View style={[x.lvlBadge, { backgroundColor: STAGE_COLOURS[LEVELS.indexOf(lvl)] }]}><Text style={x.lvlBadgeText}>{LEVELS.indexOf(lvl) + 1}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={S.eyebrow}>Your level</Text>
+          <Text style={[S.bold, { fontSize: 20 }]}>{lvl.name}</Text>
+          <Text style={S.muted}>
+            {fmt(ch.myAvg)} steps a day on average{nextLvl ? `. ${fmt(nextLvl.from - ch.myAvg)} more a day for ${nextLvl.name}.` : '. Top level!'}
+          </Text>
+        </View>
+      </View>
+      <Text style={[S.muted, { textAlign: 'center' }]}>{fmt(home.todaySteps)} steps today</Text>
+    </View>
+  );
+}
+
+export function TodayScreen({ home, challenge, dog, healthName, busy, onDogs, onCelebrate }: {
+  home: Home; challenge?: Challenge | null; dog: Dog | null; healthName: string; busy: boolean; onDogs: () => void; onCelebrate: (milestone: number) => void;
 }) {
   const { width } = useWindowDimensions();
+  if (challenge) return <TeamToday home={home} ch={challenge} dog={dog} onDogs={onDogs} />;
   const steps = home.monthSteps, done = home.myBowls;
   const next = MILESTONES.find((m) => steps < m);
   const prev = [...MILESTONES].reverse().find((m) => steps >= m) ?? 0;
@@ -312,7 +380,7 @@ function PastTugsScreen({ duels, dogs, myDogId, onBack }: { duels: Duel[]; dogs:
   );
 }
 
-function WalkerRow({ w, rank, slug }: { w: Walker; rank: number; slug?: string }) {
+function WalkerRow({ w, rank, slug, days }: { w: Walker; rank: number; slug?: string; days?: number }) {
   const first = rank === 1 && !w.isMe;
   return (
     <View style={[x.lb, { gap: 10 }, first && x.lbFirst, w.isMe && x.lbMine]}>
@@ -324,19 +392,19 @@ function WalkerRow({ w, rank, slug }: { w: Walker; rank: number; slug?: string }
         <Text numberOfLines={1} style={[S.bold, { fontFamily: F.bodyBold, fontSize: 16 }]}>{w.displayName}</Text>
       </View>
       <Text style={[x.num, x.colSteps]}>{fmt(w.steps)}</Text>
-      <Text style={[x.num, x.colBowls]}>{fmt(w.bowls ?? 0)}</Text>
+      <Text style={[x.num, days ? x.colAvg : x.colBowls]}>{days ? fmt(Math.round(w.steps / days)) : fmt(w.bowls ?? 0)}</Text>
     </View>
   );
 }
 
 // Column labels above a walker list, lined up with WalkerRow.
-function WalkerHead() {
+function WalkerHead({ perDay }: { perDay?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15, marginBottom: -6 }}>
       <Text style={[x.head, { width: 36, textAlign: 'center' }]}>Rank</Text>
       <Text style={[x.head, { flex: 1, textAlign: 'left', paddingLeft: 36 }]}>Name</Text>
       <Text style={[x.head, { width: 68 }]}>Steps</Text>
-      <Text style={[x.head, { width: 44 }]}>Bowls</Text>
+      <Text style={[x.head, { width: perDay ? 62 : 44 }]}>{perDay ? 'A day' : 'Bowls'}</Text>
     </View>
   );
 }
@@ -350,7 +418,8 @@ export type PackActions = {
   people: (p: Pack) => Promise<{ people: Walker[]; hidden: number }>;
 };
 
-export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack }: {
+export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyName, busy, onJoin, dogs, actions, startOn = 'walkers', startPack, days = null }: {
+  days?: number | null;
   walkers: Walker[]; packs: Pack[]; companies: CompanyRow[]; onBoard: boolean; companyName: string; busy: boolean; onJoin: () => void; dogs: Dog[]; actions: PackActions;
   startOn?: 'walkers' | 'packs' | 'companies'; startPack?: string | null;
 }) {
@@ -379,9 +448,26 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
               <Btn label="Show me" small onPress={onJoin} busy={busy} />
             </Card>
           )}
-          {walkers.length > 0 && <WalkerHead />}
-          {walkers.length ? walkers.map((w, i) => <WalkerRow key={`${w.displayName}-${i}`} w={w} rank={i + 1} slug={slug(w.dogId)} />) : (
+          {!walkers.length ? (
             <Card><Text style={[S.bold, { fontSize: 16 }]}>No walkers here yet.</Text></Card>
+          ) : days ? (
+            // Divisions by average daily steps: Pack Leader, Walker, Puppy (FURSB-83).
+            [...LEVELS].reverse().map((l) => {
+              const group = walkers.filter((w) => levelFor(w.steps / days).key === l.key);
+              if (!group.length) return null;
+              return (
+                <View key={l.key} style={{ gap: 12 }}>
+                  <Text style={[x.division, { color: STAGE_COLOURS[LEVELS.indexOf(l)] }]}>{l.name} · {plural(group.length, 'walker')}</Text>
+                  <WalkerHead perDay />
+                  {group.map((w, i) => <WalkerRow key={`${w.displayName}-${i}`} w={w} rank={i + 1} slug={slug(w.dogId)} days={days} />)}
+                </View>
+              );
+            })
+          ) : (
+            <>
+              <WalkerHead />
+              {walkers.map((w, i) => <WalkerRow key={`${w.displayName}-${i}`} w={w} rank={i + 1} slug={slug(w.dogId)} />)}
+            </>
           )}
         </>
       ) : tab === 'packs' ? (
@@ -632,20 +718,20 @@ export function ChooseDogPopup({ visible, dogs, busy, onPick, onLater }: { visib
   );
 }
 
-export function Celebrate({ visible, bowls, steps, dogName, onDone, onMore }: { visible: boolean; bowls: number; steps: number; dogName: string | null; onDone: () => void; onMore: () => void }) {
+export function Celebrate({ visible, bowls, steps, dogName, onDone, onMore, stage }: { visible: boolean; bowls: number; steps: number; dogName: string | null; onDone: () => void; onMore: () => void; stage?: string }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onDone}>
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 60, paddingBottom: 30 }}>
         <Pressable onPress={onDone} style={{ alignSelf: 'flex-end', paddingHorizontal: 20, paddingVertical: 8 }}><Text style={{ color: T.cyan, fontFamily: F.bodyMedium, fontSize: 16 }}>Done</Text></Pressable>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 26, paddingHorizontal: 28 }}>
           <Text style={[{ fontFamily: F.mono, fontSize: 14, letterSpacing: 0.8, color: T.pink }, textGlow(C.pink)]}>CONGRATULATIONS</Text>
-          <Text style={{ fontFamily: F.display, fontSize: 32, lineHeight: 38, letterSpacing: -1.2, color: C.fg, textAlign: 'center', marginTop: -12 }}>You helped feed a shelter dog</Text>
+          <Text style={{ fontFamily: F.display, fontSize: 32, lineHeight: 38, letterSpacing: -1.2, color: C.fg, textAlign: 'center', marginTop: -12 }}>{stage ? `Your team reached ${stage}!` : 'You helped feed a shelter dog'}</Text>
           <View style={[x.celCard, glow(C.pink, 40, 0.45)]}>
             <Bowl level={1} width={150} id="cel" />
             <Text style={{ fontFamily: F.display, fontSize: 32, color: C.fg }}>{plural(bowls, 'bowl')}</Text>
-            <Text style={{ fontFamily: F.mono, fontSize: 12, letterSpacing: 0.8, color: C.muted }}>{fmt(steps)} STEPS</Text>
+            <Text style={{ fontFamily: F.mono, fontSize: 12, letterSpacing: 0.8, color: C.muted }}>{stage ? 'FILLED SO FAR' : `${fmt(steps)} STEPS`}</Text>
           </View>
-          <Text style={[S.p, { fontSize: 16, textAlign: 'center', maxWidth: 300 }]}>Thanks to you, a bowl of food is on its way to {dogName ?? 'a rescue near you'}.</Text>
+          <Text style={[S.p, { fontSize: 16, textAlign: 'center', maxWidth: 300 }]}>{stage ? `Every step counts. Shelter dogs like ${dogName ?? 'yours'} get help when the challenge ends.` : `Thanks to you, a bowl of food is on its way to ${dogName ?? 'a rescue near you'}.`}</Text>
           <Btn label="Find out more" kind="coral" onPress={onMore} style={{ alignSelf: 'stretch' }} />
         </View>
         <Text style={[S.muted, { textAlign: 'center' }]}>Your steps make the difference <Text style={{ color: T.pink }}>♥</Text></Text>
@@ -657,6 +743,10 @@ export function Celebrate({ visible, bowls, steps, dogName, onDone, onMore }: { 
 const x = StyleSheet.create({
   dogcard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 26, paddingVertical: 14, paddingHorizontal: 16 },
   pl: { fontFamily: F.display, fontSize: 12, color: C.muted, marginTop: 1 },
+  stageLbl: { fontFamily: F.bodyBold, fontSize: 12, color: C.muted, textAlign: 'center' },
+  lvlBadge: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  lvlBadgeText: { fontFamily: F.display, fontSize: 22, color: '#ffffff' },
+  division: { fontFamily: F.bodyBold, fontSize: 13, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 },
   chal: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 18, gap: 10, backgroundColor: C.card },
   chalKind: { fontFamily: F.monoBold, fontSize: 12, letterSpacing: 0.8 },
   chalTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, color: C.fg },
@@ -667,6 +757,7 @@ const x = StyleSheet.create({
   rankText: { fontFamily: F.display, fontSize: 18, color: C.muted },
   colSteps: { width: 68, fontSize: 18, textAlign: 'right' },
   colBowls: { width: 44, fontSize: 18, textAlign: 'right' },
+  colAvg: { width: 62, fontSize: 16, textAlign: 'right' },
   head: { fontFamily: F.bodyBold, fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: C.muted, textAlign: 'right' },
   num: { fontFamily: F.display, fontSize: 22, color: C.fg, textAlign: 'right', fontVariant: ['tabular-nums'] },
   drop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingHorizontal: 16, minHeight: 56 },

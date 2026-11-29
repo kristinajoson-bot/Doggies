@@ -7,7 +7,7 @@ import { Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import { Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';
 
 import {
-  acceptDuel, cancelDuel, companyBoard, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, getHome, joinPack, leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
+  acceptDuel, cancelDuel, companyBoard, getChallenge, type Challenge, myAllTimeBowls, challengeColleague, chooseDog, declineDuel, tugColleagues, createPack, myDuels, getHome, joinPack, leavePack, packBoard, packPeople, renamePack, getStatus, giveStepConsent, isReviewEmail, joinCompany, listDogs, monthWindow, sendCode, setDisplayName,
   setOnBoard, signInForReview, signOut, supabase, syncSteps, verifyCode, walkerBoard, withdrawStepConsent,
   type CompanyRow, type Dog, type Duel, type Home, type Pack, type Walker,
 } from './src/backend';
@@ -52,9 +52,11 @@ export default function App() {
   const [lbPack, setLbPack] = useState<string | null>(null);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [allTime, setAllTime] = useState<number | null>(null);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const chRef = useRef<Challenge | null>(null);
   const [userEmail, setUserEmail] = useState('');
   const [askDog, setAskDog] = useState(false);
-  const [celebrate, setCelebrate] = useState<{ bowls: number; steps: number } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ bowls: number; steps: number; stage?: string } | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   async function run(action: () => Promise<void>) {
@@ -72,6 +74,16 @@ export default function App() {
   const loadAll = useCallback(async () => {
     const [h, d, w, k, t, c, all] = await Promise.all([getHome(), listDogs(), walkerBoard(), packBoard().catch(() => [] as Pack[]), myDuels().catch(() => [] as Duel[]),
       companyBoard().catch(() => [] as CompanyRow[]), myAllTimeBowls().catch(() => null)]);
+    const ch = await getChallenge().catch(() => null);
+    setChallenge(ch);
+    chRef.current = ch;
+    if (ch) {
+      // Celebrate once each time the team reaches a new stage.
+      const key = `fursteps.stage.${ch.from}`;
+      const seenStage = Number((await SecureStore.getItemAsync(key)) ?? 1);
+      if (ch.stage > seenStage) setCelebrate({ bowls: ch.bowlsFilled, steps: 0, stage: ['Puppy', 'Walker', 'Pack Leader', 'the bonus round'][ch.stage - 1] });
+      await SecureStore.setItemAsync(key, String(ch.stage));
+    }
     setHome(h);
     setDogs(d);
     setWalkers(w);
@@ -84,7 +96,7 @@ export default function App() {
 
   // A new bowl since the last time this phone looked shows the celebration.
   async function checkNewBowls(h: Home | null) {
-    if (!h) return;
+    if (!h || chRef.current) return;
     const key = `fursteps.bowls.${h.roundFrom}`;
     const seen = Number((await SecureStore.getItemAsync(key)) ?? 0);
     if (h.myBowls > seen) setCelebrate({ bowls: h.myBowls - seen, steps: h.monthSteps });
@@ -253,7 +265,7 @@ export default function App() {
     body = <DogScreen dog={sub.dog} mine={home.dogId === sub.dog.id} busy={busy} onPick={() => pickDog(sub.dog.id)} onBack={() => setSub({ kind: 'dogs' })} onAll={() => setSub({ kind: 'dogs' })} />;
   } else if (tab === 'today') {
     body = (
-      <TodayScreen home={home} dog={myDog} healthName={healthStoreName} busy={busy}
+      <TodayScreen home={home} challenge={challenge} dog={myDog} healthName={healthStoreName} busy={busy}
         onDogs={() => setSub(myDog ? { kind: 'dog', dog: myDog } : { kind: 'dogs' })}
         onCelebrate={(m) => setCelebrate({ bowls: MILESTONES.indexOf(m) + 1, steps: m })} />
     );
@@ -274,7 +286,7 @@ export default function App() {
     body = <ChallengesScreen packs={packs} duels={duels} tug={tug} busy={busy} dogs={dogs} myDogId={home.dogId} packActions={packActions} onPacks={() => { setLbStart('packs'); setLbPack(null); setTab('packs'); }}
       onOpenPack={(k) => { setLbStart('packs'); setLbPack(k.id); setTab('packs'); }} />;
   } else if (tab === 'packs') {
-    body = <LeaderboardScreen key={`${lbStart}-${lbPack}`} startOn={lbStart} startPack={lbPack} walkers={walkers} packs={packs} companies={companies} onBoard={home.onBoard} companyName={home.companyName} busy={busy} dogs={dogs} actions={packActions}
+    body = <LeaderboardScreen days={challenge?.daysElapsed ?? null} key={`${lbStart}-${lbPack}`} startOn={lbStart} startPack={lbPack} walkers={walkers} packs={packs} companies={companies} onBoard={home.onBoard} companyName={home.companyName} busy={busy} dogs={dogs} actions={packActions}
       onJoin={() => run(async () => { await setOnBoard(true); await loadAll(); })} />;
   } else if (tab === 'impact') {
     body = <ImpactScreen home={home} dog={myDog} allTime={allTime} onDogs={() => setSub({ kind: 'dogs' })} onMeet={(d) => setSub({ kind: 'dog', dog: d })} />;
@@ -309,7 +321,7 @@ export default function App() {
         })}
       </View>
       {busy && <ActivityIndicator style={{ position: 'absolute', top: 64, right: 20 }} color={C.pink} />}
-      <Celebrate visible={!!celebrate} bowls={celebrate?.bowls ?? 0} steps={celebrate?.steps ?? 0} dogName={myDog?.name ?? null}
+      <Celebrate stage={celebrate?.stage} visible={!!celebrate} bowls={celebrate?.bowls ?? 0} steps={celebrate?.steps ?? 0} dogName={myDog?.name ?? null}
         onDone={() => setCelebrate(null)} onMore={() => { setCelebrate(null); goTab('impact'); }} />
       <ChooseDogPopup visible={askDog && !celebrate} dogs={dogs} busy={busy} onLater={() => setAskDog(false)}
         onPick={(id) => run(async () => { await chooseDog(id); setAskDog(false); await loadAll(); })} />
