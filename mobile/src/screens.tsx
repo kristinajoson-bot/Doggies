@@ -102,12 +102,9 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
           return (
             <View key={b.extra} style={{ gap: 6, opacity: open ? 1 : 0.5 }} accessibilityLabel={`Level ${i + 1} bonus, ${won ? 'won' : open ? 'open' : 'locked'}`}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={{ fontSize: 20 }}>{won ? '🏅' : open ? '🔓' : '🔒'}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[S.bold, { fontSize: 15 }]}>Level {i + 1} bonus</Text>
-                  <Text style={[S.muted, { fontSize: 13 }]}>{b.extra} more team steps · <Text style={S.bold}>+{fmt(Math.max(1, Math.round(ch.paidBowls * b.bowls)))} bowls</Text> and {b.prize}</Text>
-                </View>
-                {won && <Text style={{ color: GOLD, fontFamily: F.bodyBold }}>Won!</Text>}
+                <Text style={{ fontSize: 20 }}>{won ? '🏆' : open ? '🔓' : '🔒'}</Text>
+                <Text style={[S.bold, { fontSize: 15, flex: 1 }]}>Level {i + 1} bonus</Text>
+                <Text style={[S.muted, { fontSize: 14 }, won && { color: GOLD, fontFamily: F.bodyBold }]}>+{b.extra} steps</Text>
               </View>
               {open && !won && <Track h={10} colour={GOLD} part={(ch.bonusProgress - from) / (b.at - from)} />}
             </View>
@@ -487,14 +484,6 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
           ) : days ? (
             // One ranked list, grouped into colour bands by daily average (FURSB-83).
             <>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {LEVELS.map((l, i) => (
-                  <View key={l.key} style={[x.tierKey, { borderColor: TIER_COLOURS[i] }, l.key === myTier && { backgroundColor: TIER_COLOURS[i] }]}>
-                    <Text numberOfLines={1} style={[S.bold, { fontSize: 14, color: l.key === myTier ? '#ffffff' : TIER_COLOURS[i] }]}>{l.name}</Text>
-                    <Text numberOfLines={1} style={[S.muted, { fontSize: 11 }, l.key === myTier && { color: '#ffffff' }]}>{LEVELS[i + 1] ? `${fmt(l.from / 1000)}-${fmt(LEVELS[i + 1].from / 1000)}k a day` : `${fmt(l.from / 1000)}k+ a day`}</Text>
-                  </View>
-                ))}
-              </View>
               <WalkerHead perDay />
               <View style={{ gap: 10 }} onLayout={(e) => { pos.current.list = e.nativeEvent.layout.y; tryScroll(); }}>
                 {(() => {
@@ -505,8 +494,11 @@ export function LeaderboardScreen({ walkers, packs, companies, onBoard, companyN
                     const group = ranked.filter((w) => levelFor(w.steps / days).key === l.key);
                     if (!group.length) return;
                     out.push(
-                      <View key={`band-${l.key}`} style={[x.band, { backgroundColor: TIER_COLOURS[i] }]}
-                        onLayout={(e) => { if (!me && l.key === myTier) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }} />,
+                      <View key={`band-${l.key}`} style={{ gap: 4, marginTop: 8 }}
+                        onLayout={(e) => { if (!me && l.key === myTier) { pos.current.target = e.nativeEvent.layout.y; tryScroll(); } }}>
+                        <Text style={[x.tierHead, { color: TIER_COLOURS[i] }]}>{l.name}{l.key === myTier ? ' · you' : ''}</Text>
+                        <View style={[x.band, { backgroundColor: TIER_COLOURS[i], marginTop: 0 }]} />
+                      </View>,
                     );
                     group.forEach((w) => out.push(
                       <View key={`${w.displayName}-${ranked.indexOf(w)}`} style={[x.tierRow, { borderLeftColor: TIER_COLOURS[i] }]}
@@ -802,7 +794,7 @@ const x = StyleSheet.create({
   chal: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 18, gap: 10, backgroundColor: C.card },
   chalKind: { fontFamily: F.monoBold, fontSize: 12, letterSpacing: 0.8 },
   chalTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, color: C.fg },
-  tierKey: { flex: 1, borderWidth: 1.5, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' },
+  tierHead: { fontFamily: F.display, fontSize: 18 },
   band: { height: 4, borderRadius: 2, marginTop: 6 },
   tierRow: { borderLeftWidth: 4, borderRadius: 22, paddingLeft: 0 },
   lb: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14 },
