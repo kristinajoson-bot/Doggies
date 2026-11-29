@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Image, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import appJson from '../app.json';
 
@@ -52,8 +52,12 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
   const li = LEVELS.indexOf(lvl);
   const next = LEVELS[li + 1];
   // The big bowl fills from your last paw print to the next one.
-  const nextPaw = LEVEL_PAWS.find((v) => v > ch.myAvg);
-  const prevPaw = [...LEVEL_PAWS].reverse().find((v) => v <= ch.myAvg) ?? 0;
+  // Paws come in pages of 6 (2.5k apart). Passing the last paw of a page adds the next 6; swipe back to see earlier ones.
+  const pawPages = Math.min(8, Math.floor(ch.myAvg / LEVEL_PAWS[LEVEL_PAWS.length - 1]) + 1);
+  const paws = Array.from({ length: pawPages * LEVEL_PAWS.length }, (_, i) => (i + 1) * LEVEL_PAWS[0]);
+  const nextPaw = paws.find((v) => v > ch.myAvg);
+  const prevPaw = [...paws].reverse().find((v) => v <= ch.myAvg) ?? 0;
+  const pawScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pawFill = nextPaw ? (ch.myAvg - prevPaw) / (nextPaw - prevPaw) : 1;
   const ring = Math.floor((inner - 16) / 3);
   return (
@@ -68,17 +72,27 @@ function TeamToday({ home, ch, dog, onDogs }: { home: Home; ch: Challenge; dog: 
           <Orb size={ring} progress={(ch.myAvg * Math.min(ch.daysElapsed, ch.days)) / (10000 * ch.days)} color={C.cyan} value={fmt(ch.myAvg * Math.min(ch.daysElapsed, ch.days))} label="total" icon="shoe" />
         </View>
         <Bowl level={pawFill} width={Math.min(210, inner)} id="today" />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', paddingHorizontal: 4 }} accessibilityLabel={`Level ${lvl.name}`}>
-          {LEVEL_PAWS.map((m) => {
-            const state = ch.myAvg >= m ? 'on' : m === nextPaw ? 'next' : 'off';
-            return (
-              <View key={m} style={{ alignItems: 'center', width: 44 }}>
-                <PawTile state={state} size={40} />
-                <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k{m === LEVEL_PAWS[LEVEL_PAWS.length - 1] ? '+' : ''}</Text>
-              </View>
-            );
-          })}
-        </View>
+        <ScrollView ref={pawScroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ width: inner, flexGrow: 0 }}
+          onContentSizeChange={() => pawScroll.current?.scrollToEnd({ animated: false })} accessibilityLabel={`Level ${lvl.name}`}>
+          {Array.from({ length: pawPages }, (_, pg) => (
+            <View key={pg} style={{ width: inner, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+              {paws.slice(pg * LEVEL_PAWS.length, (pg + 1) * LEVEL_PAWS.length).map((m) => {
+                const state = ch.myAvg >= m ? 'on' : m === nextPaw ? 'next' : 'off';
+                return (
+                  <View key={m} style={{ alignItems: 'center', width: 44 }}>
+                    <PawTile state={state} size={40} />
+                    <Text style={[x.pl, state === 'on' && { color: C.fg }, state === 'next' && { color: T.pink }]}>{m / 1000}k</Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </ScrollView>
+        {pawPages > 1 && (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {Array.from({ length: pawPages }, (_, pg) => <View key={pg} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: pg === pawPages - 1 ? C.purple : C.line }} />)}
+          </View>
+        )}
       </View>
 
       {bonus ? (
